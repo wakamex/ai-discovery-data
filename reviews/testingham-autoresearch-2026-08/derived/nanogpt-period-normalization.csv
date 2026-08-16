@@ -1,0 +1,5 @@
+series,period,start_date,end_date,elapsed_days,start_minutes,end_minutes,raw_factor,annual_factor,record_rows,unique_record_dates,annualized_record_rows,annualized_unique_dates
+nanoGPT,calendar 2025,2025-01-01,2025-12-31,365,3.57,1.894,1.884899683,1.885693649,39,38,39.025910959,38.025246575
+nanoGPT,2026 through last record,2026-01-01,2026-07-17,197,1.894,1.23,1.539837398,2.226294836,33,29,61.182753807,53.766662437
+nanoGPT,2026 carried through thread date,2026-01-01,2026-08-11,222,1.894,1.23,1.539837398,2.034419385,33,29,54.292804054,47.711858108
+nanoGPT,post-cutoff,2026-02-11,2026-08-11,181,1.496,1.23,1.216260163,1.484486183,17,16,34.304544199,32.286629834

@@ -1,0 +1,3 @@
+series,item,repository_value,corrected_value,repository_derived,corrected_derived,effect,primary_source
+Gurobi,v13 overall MIP release speedup,1.006,1.082,1.396268223,1.501751708,Repository assigned LP's 0.6% overall figure to MIP; MIP is 8.2% overall and 15.9% on hard models.,https://web.archive.org/web/20251127034427id_/https://www.gurobi.com/whats-new-gurobi-13-0/
+Hutter enwik9,cmix-lex pending total bytes,109190109,109650047,0.014468578,0.010317255,"Repository used archive-only bytes; Hutter total adds the 459,938-byte compressor.",https://github.com/blahem/cmix-lex/blob/main/README.md

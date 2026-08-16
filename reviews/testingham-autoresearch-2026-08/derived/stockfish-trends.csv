@@ -1,0 +1,4 @@
+period,start_date,end_date,tested_dates,ols_elo_per_year,theil_sen_elo_per_year,anchor_elo_30d_mean,anchor_expected_score,anchor_expected_score_error
+prior,2025-08-11,2026-02-11,35,42.290196516,41.07488208,106.788373737,0.649017495,0.350982505
+post,2026-02-11,2026-08-11,35,33.284400127,31.647688731,136.269583333,0.686634262,0.313365738
+cutoff anchor only,2026-02-11,2026-02-11,,,,121.977083333,0.66866573,0.33133427

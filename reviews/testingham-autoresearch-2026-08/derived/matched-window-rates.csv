@@ -1,0 +1,5 @@
+series,metric,start_date,cutoff_date,end_date,start_value,cutoff_value,end_value,pre_days,post_days,pre_annual_factor,post_annual_factor,post_pre_log_pace_ratio,note
+CIFAR-10 including unacknowledged claim,seconds above zero,2025-08-11,2026-02-11,2026-08-11,2.59,1.99,1.828,184,181,1.687245312,1.186900727,0.327559538,Latest point is an unacknowledged claim; accepted post factor is 1.
+nanoGPT,minutes above zero,2025-08-11,2026-02-11,2026-08-11,2.817,1.496,1.23,184,181,3.512298454,1.484486183,0.314477383,Standing record carried to window boundaries.
+Stockfish,30-day daily-mean expected-score error vs Stockfish 15,2025-08-11,2026-02-11,2026-08-11,0.350982505,0.33133427,0.313365738,184,181,1.121148854,1.119086058,0.983895697,Elo anchors are daily means averaged over the preceding 30 calendar days.
+Hutter enwik9 including corrected pending claim,Hutter total bytes above zero,2025-08-11,2026-02-11,2026-08-11,110793128,110793128,109650047,184,181,1,1.021147997,undefined,Official awarded frontier is flat; end value is an unawarded pending claim and corrects the repository's archive-only value.
