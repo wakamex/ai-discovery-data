@@ -1,0 +1,9 @@
+series,native_metric,bound_status,is_native_0_to_100,defensible_remaining_quantity,finding
+CIFAR-10,seconds to fixed 94% accuracy,lower bounded; practical optimum unknown,no,seconds minus an externally justified runtime floor,Current log(seconds) plot is the zero-floor case.
+nanoGPT,minutes to fixed validation loss,lower bounded; practical optimum unknown,no,minutes minus an externally justified runtime floor,Current log(minutes) plot is the zero-floor case.
+Stockfish,Elo versus Stockfish 15,unbounded,no,formal 100%-score shortfall against a specified fixed opponent,Elo pace is anchor-invariant; formal shortfall pace is opponent-specific and is not distance to optimal chess.
+Hutter enwik9,archive plus compressor bytes,lower bounded; optimal description length unknown,no,"bytes minus a known optimum, if one existed",Compressed bytes are already the zero-floor remainder up to constant scaling.
+Gurobi,cumulative speedup factor,positive and unbounded,no,"relative runtime, equal to inverse speedup",Log speedup is negative log relative runtime.
+CVRPLIB,objective events and proofs in a 100-instance cohort,proof count has denominator 100; objective events do not,partly,100 minus distinct proven instances,78 instances remain unproven at all three matched-window dates.
+MIPLIB,repeated solution updates,no denominator in aggregate CSV,no,requires instance-level objectives and bounds,Cumulative update count already exceeds 100 and is not remaining error.
+ECDSA.fail,Toffoli count times peak qubits,positive; optimum unknown,no,"score minus a known optimum, if one existed","Current chart already uses log(score). The contest predates the thread, but this repository series was added afterward."

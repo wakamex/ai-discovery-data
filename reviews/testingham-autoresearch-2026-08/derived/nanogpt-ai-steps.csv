@@ -1,0 +1,6 @@
+record,date,ai_system,previous_minutes,ai_minutes,immediate_improvement_percent,days_until_next_record,next_record_agent
+32,2025-09-11,hiverge.ai,2.656,2.625,1.167168675,4,human
+60,2026-01-16,Locus,1.781,1.765,0.898371701,2,human
+69,2026-02-02,Aster,1.535,1.528,0.456026059,1,human
+72,2026-02-10,Station,1.516,1.496,1.319261214,2,human
+87,2026-06-11,Recursive,1.266,1.256,0.789889415,32,human
