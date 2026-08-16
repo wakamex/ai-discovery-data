@@ -1,0 +1,45 @@
+{
+  "retrieved_at": "2026-08-16T15:51:18Z",
+  "request": {
+    "method": "GET",
+    "url": "https://x.com/testingham/status/2087324838721667219",
+    "cookie_header": false,
+    "authorization_header": false,
+    "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+  },
+  "response": {
+    "status": 200,
+    "content_type": "text/html; charset=UTF-8",
+    "raw_byte_count": 174467,
+    "raw_sha256_observation_only": "e836b104439081b8d7229d612edf384010dc6443fccd29b7d2378b5dc4928cc7"
+  },
+  "timeline": {
+    "relay_object": "client:root:__threaded_conversation_with_injections_v2_urt(focal_tweet_id:\"2087324838721667219\")",
+    "typename": "TimelineTimeline",
+    "id": "LoggedOutRepliesProduct-Timeline",
+    "focal_tweet_id": "2087324838721667219",
+    "last_top_fetch_timestamp_ms": 1786895478304,
+    "instructions": [
+      "TimelineClearCache",
+      "TimelineAddEntries",
+      "TimelineTerminateTimeline:Top",
+      "TimelineTerminateTimeline:Bottom"
+    ],
+    "entry_ids_in_source_order": [
+      "tweet-2087323635958817214",
+      "tweet-2087323944823189772",
+      "tweet-2087324838721667219",
+      "conversationthread-2087357237173866574"
+    ],
+    "reply_module_entry": "conversationthread-2087357237173866574",
+    "reply_module_display_type": "VerticalConversation",
+    "reply_module_all_tweet_ids": [
+      "2087357237173866574"
+    ],
+    "focal_api_reply_count": 1,
+    "is_terminated_at_top": true,
+    "is_terminated_at_bottom": true,
+    "top_cursor": null,
+    "bottom_cursor": null
+  }
+}

@@ -33,7 +33,8 @@ CUTOFF = date(2026, 2, 11)
 END = date(2026, 8, 11)
 
 GUROBI_V13_CORRECTED = 1.082
-CMIX_LEX_HUTTER_CORRECTED = 109_650_047
+CMIX_LEX_AUTHOR_HUTTER_TOTAL = 109_650_047
+CMIX_LEX_COMMITTEE_HUTTER_TOTAL = 109_671_639
 
 
 def load_csv(relative: str) -> list[dict[str, str]]:
@@ -54,9 +55,7 @@ def standing_value(
     predicate=lambda row: True,
 ) -> float:
     eligible = [
-        row
-        for row in rows
-        if predicate(row) and parsed(row[date_key]) <= boundary
+        row for row in rows if predicate(row) and parsed(row[date_key]) <= boundary
     ]
     if not eligible:
         raise ValueError(f"no value on or before {boundary}")
@@ -88,13 +87,65 @@ def expected_score(elo: float) -> float:
     return 1 / (1 + 10 ** (-elo / 400))
 
 
+def stockfish_snapshots() -> list[tuple[str, list[dict[str, str]], int, str]]:
+    """Return the thread snapshot and the source-corrected audit window.
+
+    The local CSV is the exact input to the thread chart. The live sensitivity
+    applies only the locally sourced row-level delta that affects the matched
+    window; 2,582 is the total row count of the canonical upstream array.
+    """
+    local = load_csv("problems/algorithms-stockfish/stockfish-ncm-elo.csv")
+    if len(local) != 2_542:
+        raise AssertionError("unexpected local Stockfish snapshot length")
+    live = [dict(row) for row in local]
+    delta = load_csv(
+        "reviews/testingham-autoresearch-2026-08/sources/"
+        "STOCKFISH-LIVE-WINDOW-DELTA.csv"
+    )
+    for change in delta:
+        if change["operation"] == "add":
+            live.append(
+                {
+                    "date": change["committer_timestamp"][:10],
+                    "release": change["release"],
+                    "elo_vs_sf15": change["standard_elo"],
+                    "elo_err": change["standard_err"],
+                }
+            )
+            continue
+        if change["operation"] != "remove":
+            raise AssertionError(
+                f"unknown Stockfish delta operation: {change['operation']}"
+            )
+        matches = [
+            index
+            for index, row in enumerate(live)
+            if row["date"] == change["committer_timestamp"][:10]
+            and float(row["elo_vs_sf15"]) == float(change["standard_elo"])
+            and float(row["elo_err"]) == float(change["standard_err"])
+        ]
+        if len(matches) != 1:
+            raise AssertionError(f"Stockfish removal matched {len(matches)} rows")
+        live.pop(matches[0])
+    return [
+        ("thread vendored", local, 2_542, "full local snapshot"),
+        (
+            "live through 2026-08-10",
+            live,
+            2_582,
+            "local snapshot plus complete row delta affecting the matched window",
+        ),
+    ]
+
+
 def break_even_floor(a: float, b: float, c: float, d1: int, d2: int) -> float:
     """Find the floor where adjacent windows have equal log pace."""
 
     def difference(floor: float) -> float:
-        return math.log((a - floor) / (b - floor)) / d1 - math.log(
-            (b - floor) / (c - floor)
-        ) / d2
+        return (
+            math.log((a - floor) / (b - floor)) / d1
+            - math.log((b - floor) / (c - floor)) / d2
+        )
 
     low = min(0.0, c - 100 * abs(c))
     high = math.nextafter(c, -math.inf)
@@ -121,7 +172,9 @@ def daily_means(rows: list[dict[str, str]]) -> dict[date, float]:
     return {day: statistics.mean(values) for day, values in grouped.items()}
 
 
-def trailing_daily_mean(values: dict[date, float], boundary: date, days: int = 30) -> float:
+def trailing_daily_mean(
+    values: dict[date, float], boundary: date, days: int = 30
+) -> float:
     earliest = boundary - timedelta(days=days - 1)
     selected = [value for day, value in values.items() if earliest <= day <= boundary]
     if not selected:
@@ -170,7 +223,6 @@ def csv_text(fieldnames: list[str], rows: list[dict[str, object]]) -> str:
 def window_rates() -> tuple[list[str], list[dict[str, object]]]:
     cifar = load_csv("problems/algorithms-cifar10/cifar-speedrun-records.csv")
     nano = load_csv("problems/algorithms-nanogpt/nanogpt-records.csv")
-    stockfish = load_csv("problems/algorithms-stockfish/stockfish-ncm-elo.csv")
     enwik = load_csv("problems/algorithms-enwik9/enwik9-records.csv")
 
     lower_series = [
@@ -183,11 +235,40 @@ def window_rates() -> tuple[list[str], list[dict[str, object]]]:
             "Latest point is an unacknowledged claim; accepted post factor is 1.",
         ),
         (
+            "CIFAR-10 accepted claims only",
+            "seconds above zero",
+            standing_value(
+                cifar,
+                START,
+                "seconds",
+                predicate=lambda row: row["acknowledged"] == "yes",
+            ),
+            standing_value(
+                cifar,
+                CUTOFF,
+                "seconds",
+                predicate=lambda row: row["acknowledged"] == "yes",
+            ),
+            standing_value(
+                cifar,
+                END,
+                "seconds",
+                predicate=lambda row: row["acknowledged"] == "yes",
+            ),
+            "No accepted post-cutoff movement; the post factor is 1 at every floor below 1.99 seconds.",
+        ),
+        (
             "nanoGPT",
             "minutes above zero",
-            standing_value(nano, START, "minutes", predicate=lambda row: row["kind"] == "record"),
-            standing_value(nano, CUTOFF, "minutes", predicate=lambda row: row["kind"] == "record"),
-            standing_value(nano, END, "minutes", predicate=lambda row: row["kind"] == "record"),
+            standing_value(
+                nano, START, "minutes", predicate=lambda row: row["kind"] == "record"
+            ),
+            standing_value(
+                nano, CUTOFF, "minutes", predicate=lambda row: row["kind"] == "record"
+            ),
+            standing_value(
+                nano, END, "minutes", predicate=lambda row: row["kind"] == "record"
+            ),
             "Standing record carried to window boundaries.",
         ),
     ]
@@ -232,29 +313,30 @@ def window_rates() -> tuple[list[str], list[dict[str, object]]]:
             }
         )
 
-    means = daily_means(stockfish)
-    elos = [trailing_daily_mean(means, point) for point in (START, CUTOFF, END)]
-    errors = [1 - expected_score(elo) for elo in elos]
-    pre_pace = lower_pace(errors[0], errors[1], 0, d1)
-    post_pace = lower_pace(errors[1], errors[2], 0, d2)
-    rows.append(
-        {
-            "series": "Stockfish",
-            "metric": "30-day daily-mean expected-score error vs Stockfish 15",
-            "start_date": START,
-            "cutoff_date": CUTOFF,
-            "end_date": END,
-            "start_value": errors[0],
-            "cutoff_value": errors[1],
-            "end_value": errors[2],
-            "pre_days": d1,
-            "post_days": d2,
-            "pre_annual_factor": factor_from_pace(pre_pace),
-            "post_annual_factor": factor_from_pace(post_pace),
-            "post_pre_log_pace_ratio": post_pace / pre_pace,
-            "note": "Elo anchors are daily means averaged over the preceding 30 calendar days.",
-        }
-    )
+    for label, stockfish, total_rows, scope in stockfish_snapshots():
+        means = daily_means(stockfish)
+        elos = [trailing_daily_mean(means, point) for point in (START, CUTOFF, END)]
+        errors = [1 - expected_score(elo) for elo in elos]
+        pre_pace = lower_pace(errors[0], errors[1], 0, d1)
+        post_pace = lower_pace(errors[1], errors[2], 0, d2)
+        rows.append(
+            {
+                "series": f"Stockfish ({label})",
+                "metric": "30-day daily-mean expected-score error vs Stockfish 15",
+                "start_date": START,
+                "cutoff_date": CUTOFF,
+                "end_date": END,
+                "start_value": errors[0],
+                "cutoff_value": errors[1],
+                "end_value": errors[2],
+                "pre_days": d1,
+                "post_days": d2,
+                "pre_annual_factor": factor_from_pace(pre_pace),
+                "post_annual_factor": factor_from_pace(post_pace),
+                "post_pre_log_pace_ratio": post_pace / pre_pace,
+                "note": f"Elo anchors average daily means over the preceding 30 days; source reports {total_rows} total rows; {scope}.",
+            }
+        )
 
     hutter = [row for row in enwik if row["series"] == "hutter_enwik9"]
     a = standing_value(hutter, START, "total_bytes")
@@ -262,10 +344,28 @@ def window_rates() -> tuple[list[str], list[dict[str, object]]]:
     repo_end = standing_value(hutter, END, "total_bytes")
     if int(repo_end) != 109_190_109:
         raise AssertionError("unexpected local cmix-lex value")
-    c = float(CMIX_LEX_HUTTER_CORRECTED)
     rows.append(
         {
-            "series": "Hutter enwik9 including corrected pending claim",
+            "series": "Hutter enwik9 awarded frontier only",
+            "metric": "Hutter total bytes above zero",
+            "start_date": START,
+            "cutoff_date": CUTOFF,
+            "end_date": END,
+            "start_value": a,
+            "cutoff_value": b,
+            "end_value": b,
+            "pre_days": d1,
+            "post_days": d2,
+            "pre_annual_factor": 1,
+            "post_annual_factor": 1,
+            "post_pre_log_pace_ratio": "undefined",
+            "note": "The official awarded frontier has no movement in either window.",
+        }
+    )
+    c = float(CMIX_LEX_AUTHOR_HUTTER_TOTAL)
+    rows.append(
+        {
+            "series": "Hutter enwik9 including author-reported pending claim",
             "metric": "Hutter total bytes above zero",
             "start_date": START,
             "cutoff_date": CUTOFF,
@@ -278,7 +378,26 @@ def window_rates() -> tuple[list[str], list[dict[str, object]]]:
             "pre_annual_factor": 1,
             "post_annual_factor": annual_factor(b, c, d2),
             "post_pre_log_pace_ratio": "undefined",
-            "note": "Official awarded frontier is flat; end value is an unawarded pending claim and corrects the repository's archive-only value.",
+            "note": "Official awarded frontier is flat; end value is an unawarded author-reported total that adds the compressor omitted by the repository.",
+        }
+    )
+    c = float(CMIX_LEX_COMMITTEE_HUTTER_TOTAL)
+    rows.append(
+        {
+            "series": "Hutter enwik9 including committee-tested pending claim",
+            "metric": "Hutter total bytes above zero",
+            "start_date": START,
+            "cutoff_date": CUTOFF,
+            "end_date": END,
+            "start_value": a,
+            "cutoff_value": b,
+            "end_value": c,
+            "pre_days": d1,
+            "post_days": d2,
+            "pre_annual_factor": 1,
+            "post_annual_factor": annual_factor(b, c, d2),
+            "post_pre_log_pace_ratio": "undefined",
+            "note": "Official awarded frontier is flat; end value is the unawarded committee-compiled and tested build announced when verification opened.",
         }
     )
     return fields, rows
@@ -291,7 +410,7 @@ def floor_sensitivity() -> tuple[list[str], list[dict[str, object]]]:
     d2 = (END - CUTOFF).days
     series = [
         (
-            "CIFAR-10",
+            "CIFAR-10 including unacknowledged claim",
             standing_value(cifar, START, "seconds"),
             standing_value(cifar, CUTOFF, "seconds"),
             standing_value(cifar, END, "seconds"),
@@ -301,9 +420,15 @@ def floor_sensitivity() -> tuple[list[str], list[dict[str, object]]]:
         ),
         (
             "nanoGPT",
-            standing_value(nano, START, "minutes", predicate=lambda row: row["kind"] == "record"),
-            standing_value(nano, CUTOFF, "minutes", predicate=lambda row: row["kind"] == "record"),
-            standing_value(nano, END, "minutes", predicate=lambda row: row["kind"] == "record"),
+            standing_value(
+                nano, START, "minutes", predicate=lambda row: row["kind"] == "record"
+            ),
+            standing_value(
+                nano, CUTOFF, "minutes", predicate=lambda row: row["kind"] == "record"
+            ),
+            standing_value(
+                nano, END, "minutes", predicate=lambda row: row["kind"] == "record"
+            ),
             date(2025, 8, 19),
             date(2026, 2, 1),
             date(2026, 7, 17),
@@ -361,9 +486,13 @@ def floor_sensitivity() -> tuple[list[str], list[dict[str, object]]]:
                 }
             )
 
-        source = cifar if name == "CIFAR-10" else nano
-        value_key = "seconds" if name == "CIFAR-10" else "minutes"
-        predicate = (lambda row: True) if name == "CIFAR-10" else (lambda row: row["kind"] == "record")
+        source = cifar if name.startswith("CIFAR-10") else nano
+        value_key = "seconds" if name.startswith("CIFAR-10") else "minutes"
+        predicate = (
+            (lambda row: True)
+            if name.startswith("CIFAR-10")
+            else (lambda row: row["kind"] == "record")
+        )
         eq_values = [
             standing_value(source, boundary, value_key, predicate=predicate)
             for boundary in (eq_start, eq_mid, eq_end)
@@ -400,10 +529,76 @@ def period_normalization() -> tuple[list[str], list[dict[str, object]]]:
     nano = load_csv("problems/algorithms-nanogpt/nanogpt-records.csv")
     records = [row for row in nano if row["kind"] == "record"]
     periods = [
-        ("calendar 2025", date(2025, 1, 1), date(2025, 12, 31), 365, 2025),
-        ("2026 through last record", date(2026, 1, 1), date(2026, 7, 17), 197, 2026),
-        ("2026 carried through thread date", date(2026, 1, 1), END, (END - date(2026, 1, 1)).days, 2026),
-        ("post-cutoff", CUTOFF, END, (END - CUTOFF).days, 2026),
+        {
+            "label": "calendar 2025, arithmetic only",
+            "start": date(2025, 1, 1),
+            "end": date(2025, 12, 31),
+            "elapsed": 365,
+            "exposure": 365,
+            "start_value": standing_value(records, date(2025, 1, 1), "minutes"),
+            "end_value": standing_value(records, date(2025, 12, 31), "minutes"),
+            "selected": [row for row in records if parsed(row["date"]).year == 2025],
+            "comparable": "no",
+            "note": "Crosses the documented February and May timing-rule remeasurements; not a measurement-comparable pace.",
+        },
+        {
+            "label": "post-rule 2025 segment",
+            "start": date(2025, 5, 24),
+            "end": date(2025, 12, 31),
+            "elapsed": 221,
+            "exposure": 222,
+            "start_value": 3.014,
+            "end_value": standing_value(records, date(2025, 12, 31), "minutes"),
+            "selected": [
+                row
+                for row in records
+                if date(2025, 5, 24) <= parsed(row["date"]) <= date(2025, 12, 31)
+            ],
+            "comparable": "yes",
+            "note": "Starts from the documented 3.014-minute re-timing baseline for record 21; elapsed pace uses the date difference and event exposure is inclusive.",
+        },
+        {
+            "label": "2026 through last record",
+            "start": date(2026, 1, 1),
+            "end": date(2026, 7, 17),
+            "elapsed": 197,
+            "exposure": 198,
+            "start_value": standing_value(records, date(2026, 1, 1), "minutes"),
+            "end_value": standing_value(records, date(2026, 7, 17), "minutes"),
+            "selected": [
+                row
+                for row in records
+                if date(2026, 1, 1) <= parsed(row["date"]) <= date(2026, 7, 17)
+            ],
+            "comparable": "yes",
+            "note": "Elapsed pace uses the date difference; record-event exposure includes both endpoint dates.",
+        },
+        {
+            "label": "2026 carried through thread date",
+            "start": date(2026, 1, 1),
+            "end": END,
+            "elapsed": (END - date(2026, 1, 1)).days,
+            "exposure": (END - date(2026, 1, 1)).days + 1,
+            "start_value": standing_value(records, date(2026, 1, 1), "minutes"),
+            "end_value": standing_value(records, END, "minutes"),
+            "selected": [
+                row for row in records if date(2026, 1, 1) <= parsed(row["date"]) <= END
+            ],
+            "comparable": "yes",
+            "note": "Carries the July 17 standing record through August 11; elapsed pace uses the date difference and event exposure is inclusive.",
+        },
+        {
+            "label": "post-cutoff",
+            "start": CUTOFF,
+            "end": END,
+            "elapsed": (END - CUTOFF).days,
+            "exposure": (END - CUTOFF).days,
+            "start_value": standing_value(records, CUTOFF, "minutes"),
+            "end_value": standing_value(records, END, "minutes"),
+            "selected": [row for row in records if CUTOFF < parsed(row["date"]) <= END],
+            "comparable": "yes",
+            "note": "Events run from February 12 through August 11 because the starting standing is measured at the February 11 cutoff.",
+        },
     ]
     fields = [
         "series",
@@ -411,6 +606,7 @@ def period_normalization() -> tuple[list[str], list[dict[str, object]]]:
         "start_date",
         "end_date",
         "elapsed_days",
+        "event_exposure_days",
         "start_minutes",
         "end_minutes",
         "raw_factor",
@@ -419,47 +615,56 @@ def period_normalization() -> tuple[list[str], list[dict[str, object]]]:
         "unique_record_dates",
         "annualized_record_rows",
         "annualized_unique_dates",
+        "measurement_comparable",
+        "note",
     ]
     rows: list[dict[str, object]] = []
-    for label, period_start, period_end, elapsed, year in periods:
-        start_value = standing_value(records, period_start, "minutes")
-        end_value = standing_value(records, period_end, "minutes")
-        if label == "post-cutoff":
-            selected = [row for row in records if CUTOFF < parsed(row["date"]) <= END]
-        else:
-            selected = [
-                row
-                for row in records
-                if parsed(row["date"]).year == year and parsed(row["date"]) <= period_end
-            ]
+    for period in periods:
+        selected = period["selected"]
+        start_value = period["start_value"]
+        end_value = period["end_value"]
         rows.append(
             {
                 "series": "nanoGPT",
-                "period": label,
-                "start_date": period_start,
-                "end_date": period_end,
-                "elapsed_days": elapsed,
+                "period": period["label"],
+                "start_date": period["start"],
+                "end_date": period["end"],
+                "elapsed_days": period["elapsed"],
+                "event_exposure_days": period["exposure"],
                 "start_minutes": start_value,
                 "end_minutes": end_value,
                 "raw_factor": start_value / end_value,
-                "annual_factor": annual_factor(start_value, end_value, elapsed),
+                "annual_factor": annual_factor(
+                    start_value, end_value, period["elapsed"]
+                ),
                 "record_rows": len(selected),
                 "unique_record_dates": len({row["date"] for row in selected}),
-                "annualized_record_rows": len(selected) * YEAR_DAYS / elapsed,
-                "annualized_unique_dates": len({row["date"] for row in selected}) * YEAR_DAYS / elapsed,
+                "annualized_record_rows": len(selected)
+                * YEAR_DAYS
+                / period["exposure"],
+                "annualized_unique_dates": len({row["date"] for row in selected})
+                * YEAR_DAYS
+                / period["exposure"],
+                "measurement_comparable": period["comparable"],
+                "note": period["note"],
             }
         )
     return fields, rows
 
 
 def stockfish_trends() -> tuple[list[str], list[dict[str, object]]]:
-    stockfish = load_csv("problems/algorithms-stockfish/stockfish-ncm-elo.csv")
-    means = daily_means(stockfish)
     fields = [
+        "snapshot",
+        "source_scope",
         "period",
         "start_date",
         "end_date",
+        "analysis_rows",
+        "source_total_rows",
+        "source_latest_date",
+        "anchor_latest_observation_date",
         "tested_dates",
+        "anchor_support_dates",
         "ols_elo_per_year",
         "theil_sen_elo_per_year",
         "anchor_elo_30d_mean",
@@ -467,54 +672,81 @@ def stockfish_trends() -> tuple[list[str], list[dict[str, object]]]:
         "anchor_expected_score_error",
     ]
     rows: list[dict[str, object]] = []
-    windows = [
-        ("prior", START, CUTOFF, START),
-        ("post", CUTOFF, END, END),
-    ]
-    for label, start, end, anchor in windows:
-        points = sorted(
-            (day, value)
-            for day, value in means.items()
-            if (start <= day <= end if label == "prior" else start < day <= end)
-        )
-        anchor_elo = trailing_daily_mean(means, anchor)
-        score = expected_score(anchor_elo)
+    for snapshot, stockfish, total_rows, scope in stockfish_snapshots():
+        means = daily_means(stockfish)
+        windows = [
+            ("prior", START, CUTOFF, START),
+            ("post", CUTOFF, END, END),
+        ]
+        for label, start, end, anchor in windows:
+            points = sorted(
+                (day, value)
+                for day, value in means.items()
+                if (start <= day <= end if label == "prior" else start < day <= end)
+            )
+            anchor_elo = trailing_daily_mean(means, anchor)
+            latest_at_anchor = max(day for day in means if day <= anchor)
+            anchor_earliest = anchor - timedelta(days=29)
+            anchor_support = sum(anchor_earliest <= day <= anchor for day in means)
+            score = expected_score(anchor_elo)
+            rows.append(
+                {
+                    "snapshot": snapshot,
+                    "source_scope": scope,
+                    "period": label,
+                    "start_date": start,
+                    "end_date": end,
+                    "analysis_rows": len(stockfish),
+                    "source_total_rows": total_rows,
+                    "source_latest_date": max(means),
+                    "anchor_latest_observation_date": latest_at_anchor,
+                    "tested_dates": len(points),
+                    "anchor_support_dates": anchor_support,
+                    "ols_elo_per_year": ols_slope(points) * YEAR_DAYS,
+                    "theil_sen_elo_per_year": theil_sen_slope(points) * YEAR_DAYS,
+                    "anchor_elo_30d_mean": anchor_elo,
+                    "anchor_expected_score": score,
+                    "anchor_expected_score_error": 1 - score,
+                }
+            )
+        cutoff_elo = trailing_daily_mean(means, CUTOFF)
+        cutoff_score = expected_score(cutoff_elo)
         rows.append(
             {
-                "period": label,
-                "start_date": start,
-                "end_date": end,
-                "tested_dates": len(points),
-                "ols_elo_per_year": ols_slope(points) * YEAR_DAYS,
-                "theil_sen_elo_per_year": theil_sen_slope(points) * YEAR_DAYS,
-                "anchor_elo_30d_mean": anchor_elo,
-                "anchor_expected_score": score,
-                "anchor_expected_score_error": 1 - score,
+                "snapshot": snapshot,
+                "source_scope": scope,
+                "period": "cutoff anchor only",
+                "start_date": CUTOFF,
+                "end_date": CUTOFF,
+                "analysis_rows": len(stockfish),
+                "source_total_rows": total_rows,
+                "source_latest_date": max(means),
+                "anchor_latest_observation_date": max(
+                    day for day in means if day <= CUTOFF
+                ),
+                "tested_dates": "",
+                "anchor_support_dates": sum(
+                    CUTOFF - timedelta(days=29) <= day <= CUTOFF for day in means
+                ),
+                "ols_elo_per_year": "",
+                "theil_sen_elo_per_year": "",
+                "anchor_elo_30d_mean": cutoff_elo,
+                "anchor_expected_score": cutoff_score,
+                "anchor_expected_score_error": 1 - cutoff_score,
             }
         )
-    cutoff_elo = trailing_daily_mean(means, CUTOFF)
-    cutoff_score = expected_score(cutoff_elo)
-    rows.append(
-        {
-            "period": "cutoff anchor only",
-            "start_date": CUTOFF,
-            "end_date": CUTOFF,
-            "tested_dates": "",
-            "ols_elo_per_year": "",
-            "theil_sen_elo_per_year": "",
-            "anchor_elo_30d_mean": cutoff_elo,
-            "anchor_expected_score": cutoff_score,
-            "anchor_expected_score_error": 1 - cutoff_score,
-        }
-    )
     return fields, rows
 
 
 def source_corrections() -> tuple[list[str], list[dict[str, object]]]:
     gurobi = load_csv("problems/algorithms-gurobi/gurobi-milp-speedups.csv")
     enwik = load_csv("problems/algorithms-enwik9/enwik9-records.csv")
-    local_v13 = float(next(row for row in gurobi if row["release"] == "v13")["release_speedup"])
-    local_cmix = int(next(row for row in enwik if row["program"] == "cmix-lex")["total_bytes"])
+    local_v13 = float(
+        next(row for row in gurobi if row["release"] == "v13")["release_speedup"]
+    )
+    local_cmix = int(
+        next(row for row in enwik if row["program"] == "cmix-lex")["total_bytes"]
+    )
     before_v13 = math.prod(
         float(row["release_speedup"]) for row in gurobi if row["release"] != "v13"
     )
@@ -522,9 +754,10 @@ def source_corrections() -> tuple[list[str], list[dict[str, object]]]:
         "series",
         "item",
         "repository_value",
-        "corrected_value",
+        "audit_value",
         "repository_derived",
-        "corrected_derived",
+        "audit_derived",
+        "derived_metric",
         "effect",
         "primary_source",
     ]
@@ -533,21 +766,34 @@ def source_corrections() -> tuple[list[str], list[dict[str, object]]]:
             "series": "Gurobi",
             "item": "v13 overall MIP release speedup",
             "repository_value": local_v13,
-            "corrected_value": GUROBI_V13_CORRECTED,
+            "audit_value": GUROBI_V13_CORRECTED,
             "repository_derived": before_v13 * local_v13,
-            "corrected_derived": before_v13 * GUROBI_V13_CORRECTED,
+            "audit_derived": before_v13 * GUROBI_V13_CORRECTED,
+            "derived_metric": "chained cumulative speedup factor using the other three local inputs",
             "effect": "Repository assigned LP's 0.6% overall figure to MIP; MIP is 8.2% overall and 15.9% on hard models.",
             "primary_source": "https://web.archive.org/web/20251127034427id_/https://www.gurobi.com/whats-new-gurobi-13-0/",
         },
         {
             "series": "Hutter enwik9",
-            "item": "cmix-lex pending total bytes",
+            "item": "cmix-lex author-reported pending total bytes",
             "repository_value": local_cmix,
-            "corrected_value": CMIX_LEX_HUTTER_CORRECTED,
+            "audit_value": CMIX_LEX_AUTHOR_HUTTER_TOTAL,
             "repository_derived": 1 - local_cmix / 110_793_128,
-            "corrected_derived": 1 - CMIX_LEX_HUTTER_CORRECTED / 110_793_128,
-            "effect": "Repository used archive-only bytes; Hutter total adds the 459,938-byte compressor.",
-            "primary_source": "https://github.com/blahem/cmix-lex/blob/main/README.md",
+            "audit_derived": 1 - CMIX_LEX_AUTHOR_HUTTER_TOTAL / 110_793_128,
+            "derived_metric": "fractional improvement over the prior Hutter total",
+            "effect": "Repository used archive-only bytes; the author's Hutter total adds the 459,938-byte compressor.",
+            "primary_source": "https://raw.githubusercontent.com/blahem/cmix-lex/370e698f7ea62168cc64326ff97950c3dc212691/README.md",
+        },
+        {
+            "series": "Hutter enwik9",
+            "item": "cmix-lex committee-tested pending total bytes",
+            "repository_value": local_cmix,
+            "audit_value": CMIX_LEX_COMMITTEE_HUTTER_TOTAL,
+            "repository_derived": 1 - local_cmix / 110_793_128,
+            "audit_derived": 1 - CMIX_LEX_COMMITTEE_HUTTER_TOTAL / 110_793_128,
+            "derived_metric": "fractional improvement over the prior Hutter total",
+            "effect": "The committee-compiled and tested build uses a 470,599-byte compressor and 109,201,040-byte archive; credit allocation remained disputed during verification.",
+            "primary_source": "https://groups.google.com/g/Hutter-Prize/c/HTCx_bC9C5M",
         },
     ]
     return fields, rows
@@ -667,7 +913,7 @@ def scale_classification() -> tuple[list[str], list[dict[str, object]]]:
             "bound_status": "positive; optimum unknown",
             "is_native_0_to_100": "no",
             "defensible_remaining_quantity": "score minus a known optimum, if one existed",
-            "finding": "Current chart already uses log(score). This contest postdates the thread.",
+            "finding": "Current chart already uses log(score). The contest predates the thread, but this repository series was added afterward.",
         },
     ]
     return fields, rows

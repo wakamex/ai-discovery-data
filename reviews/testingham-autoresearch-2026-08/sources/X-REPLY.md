@@ -5,7 +5,16 @@ reported one direct public reply, enumerated the reply below, and marked both
 ends of that reply timeline as terminated. The per-status structured response
 independently confirms its exact text, author, time, and parent ID.
 
-- Author: Frosty40, `@FrostForger`
+The source-native logged-out timeline fields are preserved in
+[X-REPLY-TIMELINE.json](X-REPLY-TIMELINE.json), SHA-256
+`7a271c63ec4f349eead5f99756a1a797c3bfe656e5ce37bd363f5c9f1d280c01`.
+That normalized record contains the source-order entries, the sole direct
+conversation module and its one tweet ID, the focal reply count of one, null
+cursors, and explicit top and bottom termination instructions. The raw HTML is
+byte-volatile and is not archived, so its observed hash is labeled as
+observation-only in the JSON.
+
+- Author: Frosty40, `@FrostForger`, X author ID `252727643`
 - Post ID: `2087357237173866574`
 - Published: 2026-08-12 01:55:21 UTC
 - Parent: `2087324838721667219`

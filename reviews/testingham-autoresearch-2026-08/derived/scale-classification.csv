@@ -6,4 +6,4 @@ Hutter enwik9,archive plus compressor bytes,lower bounded; optimal description l
 Gurobi,cumulative speedup factor,positive and unbounded,no,"relative runtime, equal to inverse speedup",Log speedup is negative log relative runtime.
 CVRPLIB,objective events and proofs in a 100-instance cohort,proof count has denominator 100; objective events do not,partly,100 minus distinct proven instances,78 instances remain unproven at all three matched-window dates.
 MIPLIB,repeated solution updates,no denominator in aggregate CSV,no,requires instance-level objectives and bounds,Cumulative update count already exceeds 100 and is not remaining error.
-ECDSA.fail,Toffoli count times peak qubits,positive; optimum unknown,no,"score minus a known optimum, if one existed",Current chart already uses log(score). This contest postdates the thread.
+ECDSA.fail,Toffoli count times peak qubits,positive; optimum unknown,no,"score minus a known optimum, if one existed","Current chart already uses log(score). The contest predates the thread, but this repository series was added afterward."

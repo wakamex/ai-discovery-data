@@ -1,0 +1,27 @@
+operation,hash,committer_timestamp,message,release,standard_elo,standard_err,gamepair_elo,gamepair_err
+add,43d4d0ef8bf905b0516422048500ec643333d1ca,2026-07-26T10:43:40,Optimize RVV affine transforms,,137.31,1.96,325.07,6.85
+add,c0771d343e31dbd0d148828d5b4d88b25fc70bd7,2026-07-26T10:42:07,Improve Speedtest Speed Timing,,138.35,1.96,327.18,6.83
+add,01a799416eca45991bc13227e9c4141875f3ca4f,2026-07-26T10:42:54,Add a standard .gitattributes,,138.51,1.95,328.93,6.91
+add,7b5504097feb349a2262eec0702b2a18e426ccf6,2026-08-01T04:48:07,Update NNUE perspectives together,,136.24,1.96,321.04,6.75
+add,c5aef2bf1f77d94a3dd476f276af68fd71a0ac07,2026-08-01T04:50:02,Simplify Negative Extensions,,136.95,1.97,322.97,6.83
+add,218c74ec4d97807afaab3a4dbda94f43e6e02647,2026-08-01T04:49:10,Multi cut pruning correction history,,137.45,1.97,324.84,6.84
+add,8e3b5b13f93365f7e148a5d0e0e705bc217cd4b5,2026-08-01T04:47:28,LSX/LASX NNUE paths optimizes,,137.49,1.96,325.74,6.88
+add,fd3c762f6dabfafb6c4f6040989698cdedda1e4e,2026-08-01T04:46:17,Improved Linux shared memory implementation,,137.56,1.97,324.84,6.84
+add,1ef7f2fe2d1d2f865eb80666c504d4319eb49f05,2026-08-02T17:45:55,Simplify shm_unix using UniqueFd utility class,,136.71,1.97,321.12,6.74
+add,d077f9a8154df309b1b715e51d663e4cd6cf8e73,2026-08-02T11:16:16,Port Linux shared memory to BSDs and macOS,,136.91,1.96,323.57,6.81
+add,c85637b3f1e85dd802e4bdef6c68b63a4babbb7d,2026-08-02T11:16:59,Simplify futilityValue formula,,137.52,1.97,324.46,6.8
+add,b0ee144057cae0a6934b68de4f9bf81290863594,2026-08-02T17:45:30,Extract loops for adding/subtracting features into functions,,139.02,1.98,329.31,6.92
+add,4c37700ca4742a5a0da51695ba6daddcc114917c,2026-08-03T19:52:09,Check that memfd_create is supported,,136.48,2.02,320.67,6.89
+add,3647d5240d41d84d06306f525a23f4d6918123c0,2026-08-03T19:50:54,Remove an incorrect AVX512 comment,,136.67,1.97,322.38,6.8
+add,1f711d49aa8687b041eeb9d21ed3ac2f6a2bd216,2026-08-03T19:51:46,Avoiding Redundant Calculations,,136.81,1.99,322.52,6.87
+add,762dd1da9a5db458180b2c5db6c53dc40ec61e1a,2026-08-03T19:52:34,Fix SIGPIPE kills shm_unix server when client disappears,,137.76,1.96,325.97,6.83
+add,b52f01471b24a6f7282431565792c7778f0675a5,2026-08-03T19:50:30,Simplify USE_PAIR_ACTIVATIONS / SqrClippedReLU::propagate_pair(),,138.22,1.96,327.1,6.83
+add,881e0b4558069a5403b1e5c006a50d9c5d9dd89d,2026-08-10T13:02:44,Class Default Member Initializers for Option,,134.47,1.97,315.64,6.69
+add,4150d22b86d1cc83b3a3b1111a63a3935590bcb3,2026-08-10T13:01:09,Prefetch continuation correction histories,,136.61,1.97,321.49,6.77
+add,358ab1bcbcb4e0795de950002014aa0d5f21c628,2026-08-10T13:03:10,Cleanup FeatureTransformer Types,,137.72,1.99,323.79,6.83
+add,9dec2ead8a2949883888e26e0415c2e5a6054385,2026-08-10T13:01:59,Simplify shm_unix SharedMemoryRegistry,,138.24,1.95,328.09,6.86
+add,5062aee519a1ba262d472d8ab139851ced56573e,2026-08-10T13:10:12,Place continuation history on large pages.,,138.51,1.97,327.03,6.85
+add,de948f0f48f5c3217bd384ea7b5714593666d1a4,2026-08-10T13:04:43,Simplify optimism scaling formula,,138.53,2.0,324.02,6.8
+add,fa8b6add9df33cbdd279a3480df6c2cb2f43d6f8,2026-08-10T13:09:24,Improve mate finding with a dynamic futility pruning depth cutoff,,138.79,1.97,327.86,6.83
+add,439733ea339b1601e5acf5488b9369d65c9d68e0,2026-08-10T13:07:43,"Fix rm.exe ""Permission denied"" errors on Windows",,139.62,1.98,329.39,6.9
+remove,,2026-07-26,,,136.83,2.24,,
