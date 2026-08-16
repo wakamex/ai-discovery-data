@@ -250,6 +250,34 @@ The script uses only the Python standard library and local CSVs. It writes:
 The external source checks are deliberately separate because live pages can
 change. Their retrieval dates and hashes are preserved in the evidence note.
 
+## Token accounting
+
+At the review's first `task_complete` event on 2026-08-16 at 15:54:21 UTC,
+[clanker-analytics v0.4.0](https://github.com/wakamex/clanker-analytics/tree/05503bbf59cd9882173ba5e35eab4cace4483854)
+counted every Codex row attributed to `/code/ai-discovery-data`. This covers the
+one interactive review session and its 11 subagent sessions through completion
+of the research, analysis, documentation, checks, and atomic commits. It
+excludes the later pull-request publication and token-accounting work.
+
+The research snapshot contained 1,050 model turns, 120,005,002 total processed
+tokens, 115,819,776 cache-read tokens, and 555,439 output tokens. Following
+clanker-analytics' `billable` definition, this review used 15,767,204 effective
+tokens after rounding to the nearest token:
+
+```text
+effective tokens = total tokens - 0.9 * cache-read tokens
+                 = 120,005,002 - 0.9 * 115,819,776
+                 = 15,767,203.6
+```
+
+As a publication-overhead sensitivity, extending the same project-level count
+through creation and verification of the pull request gives 1,056 turns,
+120,905,888 processed tokens, 116,694,784 cache-read tokens, 558,666 output
+tokens, and 15,880,582.4 effective tokens. Both fixed cutoffs exclude the later
+accounting work, preventing that work from recursively increasing the quantity
+it is trying to report. The unrounded values and component counts are retained
+so the boundaries, rounding, and cache discount remain explicit.
+
 ## Rating method
 
 The 48-point rating is an explicit rubric, not a statistical estimate. Five
