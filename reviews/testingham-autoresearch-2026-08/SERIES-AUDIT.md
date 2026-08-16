@@ -230,6 +230,26 @@ result is opponent-relative rather than distance to optimal chess. The current
 anchor implies about 68.7 percent expected score, not severe saturation near
 100 percent.
 
+The choice of absolute Elo origin cannot change an Elo trend because adding a
+constant to every rating leaves every difference and slope unchanged. Choosing
+a different reference opponent is not an origin change: it changes the
+estimand before applying the nonlinear expected-score complement. Raw Elo pace
+still does not change because subtracting any fixed opponent `A` cancels from
+each time difference. Let `A` be a hypothetical opponent's Elo relative to
+Stockfish 15. In the thread snapshot, the post/prior
+expected-score-shortfall pace ratio crosses one at `A = +137.815` Elo. It
+ranges from 0.957 for an arbitrarily weak opponent to 1.041 for an arbitrarily
+strong one. The live endpoint produces a ratio above one for every modeled
+target rating, ranging from 1.003 to 1.094. The upper limit compares
+vanishingly small shortfall-reduction paces against an arbitrarily strong
+modeled opponent. Only `A = 0` corresponds to the actual source tests. The sign
+flip therefore demonstrates opponent-relative metric sensitivity around an
+essentially constant pace, not robust acceleration. The complement also uses
+100 percent expected score as a formal bound without establishing that it is
+attainable under draws and the opening protocol. Machine-readable finite-anchor
+results and analytic limits are in
+[stockfish-anchor-sensitivity.csv](derived/stockfish-anchor-sensitivity.csv).
+
 ### Wrong LLM marker
 
 The credited commit is `db98633b1f8bbcad850bee892ec143ff8723ba80`.

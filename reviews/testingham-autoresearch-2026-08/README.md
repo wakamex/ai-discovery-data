@@ -80,11 +80,21 @@ not accelerated algorithmic progress would be around 30.
    2.034x, but slightly slower than ending 2026 at its July 17 record. A
    post-2026-02-11 window slows sharply, so the result is endpoint-sensitive.
 
-8. Stockfish does not reveal notable hidden acceleration when converted to
-   expected-score error. The thread snapshot gives annual reduction factors of
-   1.121 and 1.119. Updating the audit window through August 10 gives 1.121 and
-   1.125, a tiny sign change but still essentially stable. Elo already removes
-   much of the bounded win-probability saturation through a log-odds transform.
+8. Stockfish does not reveal notable hidden acceleration, but the sign of its
+   expected-score-shortfall comparison depends on the reference opponent.
+   Against the source-native Stockfish 15 opponent, the thread snapshot gives
+   annual reduction factors of 1.121 and 1.119. A hypothetical opponent
+   137.815 Elo above Stockfish 15 makes those two paces equal; stronger
+   opponents make the post pace slightly faster. Across all target offsets
+   under the scalar Elo model, the thread post/prior pace ratio ranges only
+   from 0.957 to 1.041. Updating through August 10 gives 1.121 and 1.125 against
+   Stockfish 15 and a ratio above one for every modeled opponent. Elo differences
+   and slopes themselves are invariant to any additive anchor change, while
+   the nonlinear expected-score complement is not. Only the Stockfish 15 row
+   corresponds to the source tests; alternatives change the opponent and
+   therefore the estimand. The complement uses the formal 100 percent
+   expected-score bound as zero shortfall, although attainability is not
+   established under draws and the opening protocol.
 
 9. The Stockfish chart marks the last row on the LLM commit's date, 137.27 Elo,
    rather than the credited commit's actual 139.42 Elo row. The statement "not
@@ -106,7 +116,7 @@ not accelerated algorithmic progress would be around 30.
 |---|---|---|
 | CIFAR-10 | Slower in matched windows on zero-floor log runtime, but the sole post-cutoff point is unacknowledged. Excluding it leaves no accepted post movement. | Low confidence and only weakly informative. |
 | nanoGPT | Slower after the exceptional January burst. Unequal exposure biases the raw comparison, but the clean post-rule result changes with the 2026 endpoint. | Mixed and highly cutoff-sensitive. |
-| Stockfish | Recent Elo slope is slower. Expected-score error is essentially stable, with a tiny sign change in the live-data sensitivity. | Descriptively useful, but there is no meaningful post-LLM interval and a compilation-protocol break contaminates 2026. |
+| Stockfish | Recent regression slopes are slower. Endpoint Elo pace is anchor-invariant and near constant; expected-score-shortfall pace is also near constant but its sign depends on target opponent and data snapshot. | Descriptively useful, but there is no meaningful post-LLM interval and a compilation-protocol break contaminates 2026. |
 | Hutter enwik9 | Official awarded frontier is flat; the author and committee pending builds improve it by 1.032 and 1.012 percent. | Inconclusive because of sparse thresholded events, stage differences, disputed credit, protocol drift, and incomplete assistance labels. |
 | Gurobi | Four release gains show no clear trend after correcting v13, whose gain is 8.2 percent rather than 0.6 percent. | Unusable for a post-January 2026 claim because there are zero post-period releases. |
 
@@ -134,7 +144,7 @@ Run the analysis from the repository root:
 uv run --no-project python reviews/testingham-autoresearch-2026-08/analyze.py --check
 ```
 
-To regenerate the eight derived CSVs:
+To regenerate the nine derived CSVs:
 
 ```sh
 uv run --no-project python reviews/testingham-autoresearch-2026-08/analyze.py

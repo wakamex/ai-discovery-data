@@ -188,8 +188,16 @@ p = 1 / (1 + 10 ** (-Elo / 400))
 error = 1 - p
 ```
 
-This error is failure to score against one arbitrary opponent. It is not
-distance to optimal chess, and its level changes if the opponent changes.
+The opponent-anchor sensitivity replaces `Elo` with `Elo - A`, where `A` is a
+hypothetical opponent's Elo offset from Stockfish 15. It compares annualized
+log-shortfall paces at declared offsets and solves for the thread snapshot's
+break-even offset. Adding the same constant to both the engine and opponent Elo
+has no effect; changing `A` instead changes the opponent and the estimand. The
+zero-offset result is the only row tied directly to the source matches.
+
+This formal shortfall is failure to score against one arbitrary opponent. It
+is not distance to optimal chess, its level changes if the opponent changes,
+and the formal 100 percent score bound is not established as attainable.
 
 The thread chart used the 2,542-row vendored snapshot ending July 26. A separate
 live sensitivity applies the locally preserved row delta affecting the matched
@@ -242,6 +250,7 @@ The script uses only the Python standard library and local CSVs. It writes:
 - `floor-sensitivity.csv`
 - `nanogpt-period-normalization.csv`
 - `stockfish-trends.csv`
+- `stockfish-anchor-sensitivity.csv`
 - `source-corrections.csv`
 - `nanogpt-ai-steps.csv`
 - `scale-classification.csv`

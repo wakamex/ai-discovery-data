@@ -87,6 +87,71 @@ def expected_score(elo: float) -> float:
     return 1 / (1 + 10 ** (-elo / 400))
 
 
+def softplus(value: float) -> float:
+    """Return log(1 + exp(value)) without avoidable overflow."""
+    if value > 0:
+        return value + math.log1p(math.exp(-value))
+    return math.log1p(math.exp(value))
+
+
+def stockfish_expected_score_shortfall_log_reduction(
+    start_elo: float, end_elo: float, opponent_elo: float
+) -> float:
+    """Log reduction in fixed-opponent expected-score shortfall.
+
+    With k = log(10) / 400 and engine-opponent Elo gap d, expected-score
+    shortfall is 1 / (1 + exp(k * d)). Computing the log reduction as a
+    difference of softplus values remains stable for extreme opponents.
+    """
+    scale = math.log(10) / 400
+    return softplus(scale * (end_elo - opponent_elo)) - softplus(
+        scale * (start_elo - opponent_elo)
+    )
+
+
+def stockfish_shortfall_pace_ratio(
+    elos: list[float], opponent_elo: float, pre_days: int, post_days: int
+) -> float:
+    pre = stockfish_expected_score_shortfall_log_reduction(
+        elos[0], elos[1], opponent_elo
+    )
+    post = stockfish_expected_score_shortfall_log_reduction(
+        elos[1], elos[2], opponent_elo
+    )
+    return (post / post_days) / (pre / pre_days)
+
+
+def stockfish_break_even_opponent(
+    elos: list[float], pre_days: int, post_days: int
+) -> float:
+    """Find the opponent where adjacent expected-score shortfall paces match."""
+
+    def difference(opponent_elo: float) -> float:
+        pre = stockfish_expected_score_shortfall_log_reduction(
+            elos[0], elos[1], opponent_elo
+        ) / pre_days
+        post = stockfish_expected_score_shortfall_log_reduction(
+            elos[1], elos[2], opponent_elo
+        ) / post_days
+        return post - pre
+
+    low = -4_000.0
+    high = 4_000.0
+    low_difference = difference(low)
+    high_difference = difference(high)
+    if low_difference * high_difference > 0:
+        raise ValueError("no Stockfish opponent-anchor break-even")
+    for _ in range(200):
+        mid = (low + high) / 2
+        mid_difference = difference(mid)
+        if low_difference * mid_difference <= 0:
+            high = mid
+        else:
+            low = mid
+            low_difference = mid_difference
+    return (low + high) / 2
+
+
 def stockfish_snapshots() -> list[tuple[str, list[dict[str, str]], int, str]]:
     """Return the thread snapshot and the source-corrected audit window.
 
@@ -738,6 +803,179 @@ def stockfish_trends() -> tuple[list[str], list[dict[str, object]]]:
     return fields, rows
 
 
+def stockfish_anchor_sensitivity() -> tuple[list[str], list[dict[str, object]]]:
+    """Compare formal expected-score shortfall while preserving Elo invariants."""
+    d1 = (CUTOFF - START).days
+    d2 = (END - CUTOFF).days
+    snapshots = stockfish_snapshots()
+    thread_means = daily_means(snapshots[0][1])
+    thread_elos = [
+        trailing_daily_mean(thread_means, point) for point in (START, CUTOFF, END)
+    ]
+    break_even = stockfish_break_even_opponent(thread_elos, d1, d2)
+    if not math.isclose(
+        stockfish_shortfall_pace_ratio(thread_elos, break_even, d1, d2),
+        1,
+        rel_tol=1e-12,
+    ):
+        raise AssertionError("Stockfish break-even opponent is not break-even")
+
+    fields = [
+        "snapshot",
+        "source_scope",
+        "opponent_anchor",
+        "opponent_elo_vs_sf15",
+        "start_engine_elo_vs_sf15",
+        "cutoff_engine_elo_vs_sf15",
+        "end_engine_elo_vs_sf15",
+        "cutoff_expected_score_vs_opponent",
+        "cutoff_expected_score_shortfall",
+        "pre_days",
+        "post_days",
+        "pre_annual_shortfall_reduction_factor",
+        "post_annual_shortfall_reduction_factor",
+        "post_pre_log_shortfall_pace_ratio",
+        "pre_annual_elo_gain",
+        "post_annual_elo_gain",
+        "post_pre_elo_pace_ratio",
+        "note",
+    ]
+    rows: list[dict[str, object]] = []
+    selected_opponents = [
+        ("analytic weak-opponent limit", "-infinity"),
+        ("200 Elo below Stockfish 15", -200.0),
+        ("Stockfish 15 (source-native)", 0.0),
+        ("100 Elo above Stockfish 15", 100.0),
+        ("thread break-even opponent", break_even),
+        ("200 Elo above Stockfish 15", 200.0),
+        ("400 Elo above Stockfish 15", 400.0),
+        ("analytic strong-opponent limit", "+infinity"),
+    ]
+    scale = math.log(10) / 400
+    for snapshot, stockfish, _total_rows, scope in snapshots:
+        means = daily_means(stockfish)
+        elos = [
+            trailing_daily_mean(means, point) for point in (START, CUTOFF, END)
+        ]
+        pre_annual_elo_gain = (elos[1] - elos[0]) * YEAR_DAYS / d1
+        post_annual_elo_gain = (elos[2] - elos[1]) * YEAR_DAYS / d2
+        elo_pace_ratio = post_annual_elo_gain / pre_annual_elo_gain
+        strong_opponent_ratio = (
+            (math.exp(scale * elos[2]) - math.exp(scale * elos[1])) / d2
+        ) / (
+            (math.exp(scale * elos[1]) - math.exp(scale * elos[0])) / d1
+        )
+        if snapshot == "thread vendored" and not (
+            elo_pace_ratio < 1 < strong_opponent_ratio
+        ):
+            raise AssertionError("thread opponent limits do not straddle one")
+        if snapshot == "live through 2026-08-10" and not (
+            1 < elo_pace_ratio and 1 < strong_opponent_ratio
+        ):
+            raise AssertionError("live opponent limits are not both above one")
+        snapshot_row_start = len(rows)
+        for anchor, opponent in selected_opponents:
+            if opponent == "-infinity":
+                pre_shortfall_factor = math.exp(
+                    scale * (elos[1] - elos[0]) * YEAR_DAYS / d1
+                )
+                post_shortfall_factor = math.exp(
+                    scale * (elos[2] - elos[1]) * YEAR_DAYS / d2
+                )
+                cutoff_score = 1.0
+                cutoff_shortfall = 0.0
+                shortfall_pace_ratio = elo_pace_ratio
+                note = (
+                    "Analytic limit as the opponent becomes arbitrarily weak; "
+                    "the formal expected-score shortfall pace ratio converges "
+                    "to the Elo pace ratio."
+                )
+            elif opponent == "+infinity":
+                pre_shortfall_factor = 1.0
+                post_shortfall_factor = 1.0
+                cutoff_score = 0.0
+                cutoff_shortfall = 1.0
+                shortfall_pace_ratio = strong_opponent_ratio
+                note = (
+                    "Analytic limit as the opponent becomes arbitrarily strong; "
+                    "each formal expected-score shortfall reduction factor "
+                    "converges to 1 while their log-pace ratio has the reported "
+                    "limit."
+                )
+            else:
+                pre_shortfall_reduction = (
+                    stockfish_expected_score_shortfall_log_reduction(
+                        elos[0], elos[1], opponent
+                    )
+                )
+                post_shortfall_reduction = (
+                    stockfish_expected_score_shortfall_log_reduction(
+                        elos[1], elos[2], opponent
+                    )
+                )
+                pre_shortfall_factor = math.exp(
+                    pre_shortfall_reduction * YEAR_DAYS / d1
+                )
+                post_shortfall_factor = math.exp(
+                    post_shortfall_reduction * YEAR_DAYS / d2
+                )
+                cutoff_score = expected_score(elos[1] - opponent)
+                cutoff_shortfall = 1 - cutoff_score
+                shortfall_pace_ratio = (
+                    (post_shortfall_reduction / d2)
+                    / (pre_shortfall_reduction / d1)
+                )
+                if anchor == "thread break-even opponent":
+                    note = (
+                        "The formal expected-score shortfall break-even opponent "
+                        "is solved from the vendored thread endpoints and reused "
+                        "unchanged for both snapshots."
+                    )
+                elif opponent == 0:
+                    note = (
+                        "This formal expected-score shortfall uses the source "
+                        "opponent but is not distance to optimal chess."
+                    )
+                else:
+                    note = (
+                        "Formal expected-score shortfall sensitivity; changing "
+                        "the opponent changes the estimand."
+                    )
+            rows.append(
+                {
+                    "snapshot": snapshot,
+                    "source_scope": scope,
+                    "opponent_anchor": anchor,
+                    "opponent_elo_vs_sf15": opponent,
+                    "start_engine_elo_vs_sf15": elos[0],
+                    "cutoff_engine_elo_vs_sf15": elos[1],
+                    "end_engine_elo_vs_sf15": elos[2],
+                    "cutoff_expected_score_vs_opponent": cutoff_score,
+                    "cutoff_expected_score_shortfall": cutoff_shortfall,
+                    "pre_days": d1,
+                    "post_days": d2,
+                    "pre_annual_shortfall_reduction_factor": pre_shortfall_factor,
+                    "post_annual_shortfall_reduction_factor": (
+                        post_shortfall_factor
+                    ),
+                    "post_pre_log_shortfall_pace_ratio": shortfall_pace_ratio,
+                    "pre_annual_elo_gain": pre_annual_elo_gain,
+                    "post_annual_elo_gain": post_annual_elo_gain,
+                    "post_pre_elo_pace_ratio": elo_pace_ratio,
+                    "note": note,
+                }
+            )
+        snapshot_rows = rows[snapshot_row_start:]
+        for field in (
+            "pre_annual_elo_gain",
+            "post_annual_elo_gain",
+            "post_pre_elo_pace_ratio",
+        ):
+            if len({row[field] for row in snapshot_rows}) != 1:
+                raise AssertionError(f"opponent changed invariant {field}")
+    return fields, rows
+
+
 def source_corrections() -> tuple[list[str], list[dict[str, object]]]:
     gurobi = load_csv("problems/algorithms-gurobi/gurobi-milp-speedups.csv")
     enwik = load_csv("problems/algorithms-enwik9/enwik9-records.csv")
@@ -872,8 +1110,8 @@ def scale_classification() -> tuple[list[str], list[dict[str, object]]]:
             "native_metric": "Elo versus Stockfish 15",
             "bound_status": "unbounded",
             "is_native_0_to_100": "no",
-            "defensible_remaining_quantity": "optional fixed-opponent expected-score error",
-            "finding": "Elo is already proportional to log score odds; 100 minus Elo is invalid.",
+            "defensible_remaining_quantity": "formal 100%-score shortfall against a specified fixed opponent",
+            "finding": "Elo pace is anchor-invariant; formal shortfall pace is opponent-specific and is not distance to optimal chess.",
         },
         {
             "series": "Hutter enwik9",
@@ -946,6 +1184,7 @@ def outputs() -> dict[str, str]:
         "floor-sensitivity.csv": floor_sensitivity,
         "nanogpt-period-normalization.csv": period_normalization,
         "stockfish-trends.csv": stockfish_trends,
+        "stockfish-anchor-sensitivity.csv": stockfish_anchor_sensitivity,
         "source-corrections.csv": source_corrections,
         "nanogpt-ai-steps.csv": nanogpt_ai_steps,
         "scale-classification.csv": scale_classification,

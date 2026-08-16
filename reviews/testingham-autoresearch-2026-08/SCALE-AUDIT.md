@@ -60,7 +60,7 @@ That is a different hypothesis, and it requires independent evidence about
 |---|---|---|---|---|
 | CIFAR-10 | Seconds to fixed 94 percent accuracy | Lower bounded, practical optimum unknown | `seconds - L` if `L` is externally justified | Current log-seconds chart is the zero-floor case. |
 | nanoGPT | Minutes to fixed validation loss | Lower bounded, practical optimum unknown | `minutes - L` if `L` is externally justified | Current log-minutes chart is the zero-floor case. |
-| Stockfish | Elo versus Stockfish 15 | Unbounded | Optional expected-score error against that opponent | Elo is already proportional to log score odds. `100 - Elo` is invalid. |
+| Stockfish | Elo versus Stockfish 15 | Unbounded | Formal 100-percent-score shortfall against a specified fixed opponent | Elo pace is anchor-invariant; formal shortfall pace is opponent-specific and is not distance to optimal chess. |
 | Hutter enwik9 | Archive plus compressor bytes | Lower bounded, optimal description length unknown | `bytes - optimum` if the optimum were known | Bytes are already the zero-floor remainder under constant scaling. |
 | Gurobi | Cumulative speedup factor | Positive and unbounded | Relative runtime `1 / speedup` | Log speedup is negative log relative runtime. |
 | CVRPLIB | Objective events and proofs over 100 instances | Proof denominator is 100; event count is not | `100 - distinct proven instances` | The valid remainder is 78 before and after the cutoff. |
@@ -203,10 +203,60 @@ error to 31.251 percent and the post factor to 1.125. The small sign change from
 0.984 to 1.032 in the post/prior log-pace ratio shows data-version sensitivity,
 not notable acceleration.
 
-The transform is also not a universal chess error measure. It is failure to
-score against Stockfish 15. A different opponent would change the level and
-apparent half-life. The endpoint remains far from a 100 percent expected score,
-so severe probability saturation is not present here.
+### Reference-opponent sensitivity
+
+Changing the absolute Elo origin cannot change the result. If every rating and
+the opponent rating receive the same additive constant, every rating
+difference, increment, and slope is identical. Subtracting any fixed opponent
+rating from the engine series also leaves its time increments unchanged.
+Choosing a different opponent matters only after the nonlinear expected-score
+mapping changes the estimand. For a hypothetical opponent rated `A` Elo
+relative to Stockfish 15, the model-implied expected-score shortfall is:
+
+```text
+shortfall(E, A) = 1 / (1 + 10 ** ((E - A) / 400))
+```
+
+The table compares day-normalized log-shortfall paces. A post/prior ratio above
+one indicates acceleration:
+
+| Opponent offset from Stockfish 15 | Expected score at cutoff | Thread post/prior pace | Live post/prior pace |
+|---:|---:|---:|---:|
+| -200 Elo | 86.453 percent | 0.968 | 1.015 |
+| 0 Elo, source opponent | 66.867 percent | 0.984 | 1.032 |
+| +100 Elo | 53.159 percent | 0.995 | 1.044 |
+| +137.815 Elo | 47.722 percent | 1.000 | 1.049 |
+| +200 Elo | 38.957 percent | 1.007 | 1.057 |
+| +400 Elo | 16.792 percent | 1.027 | 1.078 |
+
+The thread snapshot crosses from deceleration to acceleration at an opponent
+offset of `+137.814697688` Elo. At that point both annual shortfall-reduction
+factors are `1.08430077`. The thread ratio is bounded between 0.957 and 1.041
+across the full range of hypothetical target ratings under the scalar Elo
+model. The live endpoint is above one across that range, from 1.003 to 1.094,
+because its endpoint Elo gain per day is already 0.27 percent faster after the
+cutoff. The 1.094 upper limit compares vanishingly small shortfall-reduction
+paces as the modeled opponent becomes arbitrarily strong; it is not a
+substantive 9.4 percent acceleration effect.
+
+Only the zero-offset row represents games against the source's actual
+Stockfish 15 opponent. Every other row changes the target opponent and
+extrapolates through the Elo model. It is not a neutral rescaling of the same
+observed match result. The sign flip therefore shows that expected-score
+shortfall is not an anchor-independent measure of remaining chess progress. By
+contrast, the endpoint Elo pace ratios are anchor-invariant: 0.957 in the
+thread snapshot and 1.003 with the live endpoint. All of these values remain
+close to constant pace. Machine-readable finite anchors and analytic weak- and
+strong-opponent limits are in
+[stockfish-anchor-sensitivity.csv](derived/stockfish-anchor-sensitivity.csv).
+
+The transform is also not a universal chess error measure. Its shortfall is
+failure to score against Stockfish 15, and it treats 100 percent expected score
+as zero error without establishing that a perfect score is attainable. Forced
+draws could make the attainable ceiling lower. Against the source-native
+Stockfish 15 opponent, the endpoint remains far from a 100 percent expected
+score, so severe probability saturation is not present in that specific
+comparison.
 
 Daily-mean trend fits point in the same direction:
 

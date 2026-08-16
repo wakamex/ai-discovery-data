@@ -672,7 +672,10 @@ Evidence here:
   sign depending on whether 2026 ends at the last record or thread date, and it
   is much slower than the immediately preceding 184 days.
 - Stockfish's year-end and local-regression slopes vary with build selection and
-  a 2026 configuration break.
+  a 2026 configuration break. Its raw Elo pace is invariant to a fixed
+  opponent offset, but its acceleration/deceleration classification under
+  nonlinear expected-score shortfall changes when a different modeled opponent
+  changes the estimand.
 - Hutter's one pending point is either zero official movement or positive
   provisional movement.
 
